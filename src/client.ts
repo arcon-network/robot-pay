@@ -126,7 +126,7 @@ function receiptStatus(
 }
 
 export class RobotPaymentClient {
-	private readonly robotId: string;
+	readonly robotId: string;
 	private readonly options: RobotPaymentClientOptions;
 	private readonly httpClient: x402HTTPClient;
 	private readonly ledger: RobotPaymentLedger;

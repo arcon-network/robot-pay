@@ -1,7 +1,7 @@
 {
 	"name": "@arcon-network/robot-pay",
-	"version": "0.1.1",
-	"description": "Policy-bound x402 payments for autonomous machines",
+	"version": "0.2.0",
+	"description": "Policy-bound x402 payments and charging missions for autonomous machines",
 	"license": "Apache-2.0",
 	"keywords": [
 		"x402",
@@ -22,6 +22,7 @@
 	"types": "./dist/index.d.ts",
 	"files": [
 		"dist",
+		"examples",
 		"README.md",
 		"LICENSE"
 	],
@@ -34,10 +35,12 @@
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
 		"typecheck": "tsc -p tsconfig.json",
+		"typecheck:examples": "tsc -p tsconfig.examples.json",
 		"test": "bun test",
+		"example:charging": "bun run build && bun examples/charging-mission.ts",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
-		"check": "bun run lint && bun run typecheck && bun run test && bun run build",
+		"check": "bun run lint && bun run typecheck && bun run test && bun run build && bun run typecheck:examples",
 		"prepack": "bun run build"
 	},
 	"dependencies": {
@@ -47,6 +50,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "2.4.8",
 		"@types/bun": "latest",
-		"typescript": "^5.9.3"
+		"typescript": "^5.9.3",
+		"viem": "^2.56.5"
 	}
 }

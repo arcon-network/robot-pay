@@ -1,8 +1,10 @@
 # @arcon-network/robot-pay
 
-Policy-bound x402 v2 payments for autonomous machines. The SDK handles one
-payment challenge and one paid replay per call. It never stores a private key
-and never treats payment as permission to operate robot hardware.
+Policy-bound x402 v2 payments and charging missions for autonomous machines.
+The SDK can discover an Arcon Edge Gateway, reserve a compatible station,
+coordinate robot docking, verify physical contact, pay, and monitor charging.
+It never stores a private key and never treats payment as permission to operate
+robot hardware.
 
 ## Install
 
@@ -23,7 +25,7 @@ import { createRobotPaymentClient } from "@arcon-network/robot-pay";
 import { privateKeyToAccount } from "viem/accounts";
 
 const robot = createRobotPaymentClient({
-  robotId: "go2-shanghai-07",
+  robotId: "robot-07",
   signer: privateKeyToAccount(process.env.ROBOT_PRIVATE_KEY as `0x${string}`),
   policy: {
     allowedOrigins: ["https://dock.example"],
@@ -71,6 +73,75 @@ if (result.paid) {
 }
 ```
 
+## Charging mission
+
+`RobotChargingClient` connects the payment client to an Arcon Edge Gateway and
+keeps robot motion behind callbacks owned by the robot runtime:
+
+```ts
+import {
+  createRobotChargingClient,
+  createRobotPaymentClient
+} from "@arcon-network/robot-pay";
+
+const payments = createRobotPaymentClient({
+  robotId: "robot-07",
+  signer,
+  policy
+});
+
+const charging = createRobotChargingClient({ paymentClient: payments });
+
+const result = await charging.runMission({
+  gatewayUrl: "https://dock.example",
+  robotModel: "unitree-go2",
+  requestedWh: 50,
+  missionId: "inspection-204",
+  runtime: {
+    navigateTo: async ({ station, signal }) => {
+      await robot.navigateTo(station.location, { signal });
+    },
+    dock: async ({ station, signal }) => {
+      await robot.dock(station.dockType, { signal });
+    }
+  },
+  onEvent: (event) => console.log(event.stage)
+});
+
+console.log(result.session.session.status);
+```
+
+The mission runs this sequence:
+
+1. Read the Gateway discovery document and compatible stations.
+2. Select an available station. A caller-provided robot position is used only
+   in local memory for sorting; the SDK does not infer location from IP or send
+   that position to the Gateway.
+3. Create an expiring, exclusive reservation.
+4. Call the runtime's navigation and docking functions.
+5. Require explicit Gateway proof of physical contact before payment.
+6. Complete the paid session request through the policy-bound x402 client.
+7. Poll private session telemetry until charging starts or reaches a terminal
+   state.
+
+By default, `runMission` waits until the charging session completes. Set
+`waitUntil: "charging"` when the runtime should regain control as soon as power
+starts. Reservation and session access tokens are secrets and must not be
+logged or persisted without encryption.
+
+The repository includes a runnable simulator-oriented example:
+
+```sh
+GATEWAY_URL=http://localhost:5203 \
+ROBOT_PRIVATE_KEY=0x... \
+PAY_TO_ADDRESS=0x... \
+bun run example:charging
+```
+
+Replace the two runtime callbacks with ROS2, a robot vendor SDK, or a fleet
+controller integration. The payment and Gateway workflow does not depend on a
+specific robot runtime.
+
 All monetary limits are integer strings in the token's atomic unit. For USDC,
 `500000` means 0.5 USDC. A robot only selects a mainnet quote when its policy
 contains an explicit rule for that network, asset, recipient, and budget.
@@ -85,6 +156,10 @@ contains an explicit rule for that network, asset, recipient, and budget.
   payment cannot be repeated with the same key.
 - Redirects are returned to the caller instead of being followed, preventing a
   payment authorization from being forwarded to another endpoint.
+- Charging discovery, reservation, contact, and telemetry requests also reject
+  cross-origin workflow URLs unless the origin is explicitly allowed.
+- Payment is never attempted until the Gateway returns explicit physical
+  contact proof.
 - A payment callback can add operator or fleet-control approval before signing.
 - Only x402 v2 Exact EVM payments are supported in this first release.
 - A successful payment is a commercial authorization, not a robot motion or

@@ -1,4 +1,35 @@
 export {
+	createRobotChargingClient,
+	RobotChargingClient,
+} from "./charging.js";
+export type { RobotChargingErrorCode } from "./charging-errors.js";
+export { RobotChargingError } from "./charging-errors.js";
+export type {
+	ChargingGatewayDiscovery,
+	ChargingMissionEvent,
+	ChargingMissionEventHandler,
+	ChargingMissionOptions,
+	ChargingMissionResult,
+	ChargingMissionStage,
+	ChargingPaymentExecutor,
+	ChargingPaymentOption,
+	ChargingReservation,
+	ChargingReservationHandle,
+	ChargingReservationStatus,
+	ChargingSession,
+	ChargingSessionHandle,
+	ChargingSessionStatus,
+	ChargingStation,
+	ChargingStationAvailability,
+	ChargingStationSelection,
+	ChargingTelemetry,
+	ChargingWaitOptions,
+	ChargingWaitTarget,
+	RobotChargingClientOptions,
+	RobotChargingRuntime,
+	RobotPosition,
+} from "./charging-types.js";
+export {
 	createRobotPaymentClient,
 	RobotPaymentClient,
 } from "./client.js";
