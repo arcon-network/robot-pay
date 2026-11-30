@@ -2,6 +2,8 @@ import {
 	createRobotChargingClient,
 	createRobotPaymentClient,
 } from "@arcon-network/robot-pay";
+import { toClientEvmSigner } from "@x402/evm";
+import { createPublicClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 function required(name: string) {
@@ -19,11 +21,25 @@ const requestedWh = Number(process.env.REQUESTED_WH || "50");
 const network = (process.env.PAYMENT_NETWORK ||
 	"eip155:5042002") as `${string}:${string}`;
 const asset =
-	process.env.PAYMENT_ASSET || "0x3600000000000000000000000000000000000000";
+	process.env.PAYMENT_ASSET ||
+	(network === "eip155:99901"
+		? "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+		: "0x3600000000000000000000000000000000000000");
+const account = privateKeyToAccount(privateKey);
 
 const payments = createRobotPaymentClient({
 	robotId,
-	signer: privateKeyToAccount(privateKey),
+	signer:
+		network === "eip155:99901"
+			? toClientEvmSigner(
+					account,
+					createPublicClient({
+						transport: http(
+							process.env.ELYSIUM_RPC_URL || "https://rpc.elysium.kinetiq.xyz",
+						),
+					}),
+				)
+			: account,
 	policy: {
 		allowedOrigins: [new URL(gatewayUrl).origin],
 		allowedPurposes: ["charging"],

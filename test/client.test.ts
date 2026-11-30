@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	decodePaymentSignatureHeader,
 	encodePaymentRequiredHeader,
 	encodePaymentResponseHeader,
 } from "@x402/core/http";
@@ -54,11 +55,11 @@ function challenge(amount = "100000") {
 	});
 }
 
-function success() {
+function success(settledNetwork: SettleResponse["network"] = network) {
 	const settlement: SettleResponse = {
 		success: true,
 		transaction,
-		network,
+		network: settledNetwork,
 		payer,
 	};
 
@@ -107,6 +108,53 @@ function signer() {
 }
 
 describe("RobotPaymentClient", () => {
+	test("attaches sponsored approval to an Elysium Permit2 payment with zero allowance", async () => {
+		const network = "eip155:99901";
+		const asset = "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65";
+		const quote = paymentRequired();
+		quote.accepts[0] = {
+			...quote.accepts[0],
+			network,
+			asset,
+			extra: {
+				name: "USDC",
+				version: "1",
+				assetTransferMethod: "permit2",
+			},
+		};
+		quote.extensions = { eip2612GasSponsoring: { info: { version: "1" } } };
+		const robotSigner = signer();
+		const client = createRobotPaymentClient({
+			robotId: "robot-elysium",
+			signer: { ...robotSigner.value, readContract: async () => 0n },
+			policy: policy({
+				paymentRules: [{ ...policy().paymentRules[0], network, asset }],
+			}),
+			fetch: async (input) => {
+				const header = (input as Request).headers.get("PAYMENT-SIGNATURE");
+				if (!header)
+					return new Response(null, {
+						status: 402,
+						headers: {
+							"PAYMENT-REQUIRED": encodePaymentRequiredHeader(quote),
+						},
+					});
+				const payment = decodePaymentSignatureHeader(header);
+				expect(payment.payload).toHaveProperty("permit2Authorization");
+				expect(payment.extensions?.eip2612GasSponsoring).toMatchObject({
+					info: { asset, amount: "100000" },
+				});
+				return success(network);
+			},
+		});
+		const result = await client.fetch({
+			input: endpoint,
+			context: { purpose: "charging", idempotencyKey: "elysium-mission" },
+		});
+		expect(result.paid).toBe(true);
+		expect(robotSigner.signCount()).toBe(2);
+	});
+
 	test("returns free resources without signing", async () => {
 		const requests: Request[] = [];
 		const robotSigner = signer();

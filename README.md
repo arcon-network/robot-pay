@@ -73,6 +73,32 @@ if (result.paid) {
 }
 ```
 
+## Kinetiq Elysium Mainnet
+
+For the charging mission example, set the following values to pay in bridged USDC:
+
+```env
+PAYMENT_NETWORK=eip155:99901
+PAYMENT_ASSET=0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65
+ELYSIUM_RPC_URL=https://rpc.elysium.kinetiq.xyz
+```
+
+In your own client, allow that network and asset in the payment rule and use
+an RPC-backed signer for Permit2 allowance and EIP-2612 nonce reads:
+
+```ts
+import { toClientEvmSigner } from "@x402/evm";
+import { createPublicClient, http } from "viem";
+
+const signer = toClientEvmSigner(account, createPublicClient({
+  transport: http("https://rpc.elysium.kinetiq.xyz")
+}));
+```
+
+Pass this signer to `createRobotPaymentClient`. The gateway must offer an
+exact Permit2 quote with signing domain `USDC` version `1` and the
+`eip2612GasSponsoring` extension for first-use sponsored approval.
+
 ## Charging mission
 
 `RobotChargingClient` connects the payment client to an Arcon Edge Gateway and
